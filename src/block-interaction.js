@@ -25,8 +25,13 @@ const BREAK_TIMES = {
 
 const DEFAULT_BREAK_TIME = 1.0;
 
+// Some blocks drop a different item than themselves
+const BLOCK_DROPS = {
+  [BlockType.STONE]: BlockType.COBBLESTONE,
+};
+
 export class BlockInteraction {
-  constructor(camera, world, scene) {
+  constructor(camera, world, scene, breakTextures) {
     this.camera = camera;
     this.world = world;
     this.scene = scene;
@@ -43,12 +48,40 @@ export class BlockInteraction {
     this.highlight.visible = false;
     scene.add(this.highlight);
 
+    // Break animation overlay
+    this.breakTextures = breakTextures || [];
+    this.breakOverlay = null;
+    this.breakStage = -1;
+    if (this.breakTextures.length > 0) {
+      const overlayGeo = new THREE.BoxGeometry(1.01, 1.01, 1.01);
+      const overlayMat = new THREE.MeshBasicMaterial({
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+        map: this.breakTextures[0],
+        opacity: 1.0,
+      });
+      this.breakOverlay = new THREE.Mesh(overlayGeo, overlayMat);
+      this.breakOverlay.visible = false;
+      scene.add(this.breakOverlay);
+    }
+
     this.targetBlock = null; // { x, y, z }
     this.targetNormal = null; // { x, y, z }
 
     // Hold-to-break state
     this.breaking = null; // { x, y, z, progress, duration }
     this.isBreaking = false;
+    this.heldItemType = null;
+  }
+
+  _hideBreakOverlay() {
+    if (this.breakOverlay) {
+      this.breakOverlay.visible = false;
+      this.breakStage = -1;
+    }
   }
 
   update() {
@@ -71,16 +104,19 @@ export class BlockInteraction {
           this.breaking.z !== this.targetBlock.z) {
         this.breaking = null;
         this.highlight.material.opacity = 0.4;
+        this._hideBreakOverlay();
       }
     }
     if (this.breaking && !this.targetBlock) {
       this.breaking = null;
       this.highlight.material.opacity = 0.4;
+      this._hideBreakOverlay();
     }
   }
 
   breakStart(heldItemType) {
     this.isBreaking = true;
+    this.heldItemType = heldItemType;
     if (!this.targetBlock) return;
     const { x, y, z } = this.targetBlock;
     const blockType = this.world.getBlock(x, y, z);
@@ -113,7 +149,9 @@ export class BlockInteraction {
   breakEnd() {
     this.isBreaking = false;
     this.breaking = null;
+    this.heldItemType = null;
     this.highlight.material.opacity = 0.4;
+    this._hideBreakOverlay();
   }
 
   updateBreaking(dt) {
@@ -124,6 +162,22 @@ export class BlockInteraction {
     // Ramp highlight opacity from 0.1 to 0.8
     const t = Math.min(this.breaking.progress / this.breaking.duration, 1);
     this.highlight.material.opacity = 0.1 + t * 0.7;
+
+    // Update break overlay stage (0-9)
+    if (this.breakOverlay && this.breakTextures.length > 0) {
+      const stage = Math.min(Math.floor(t * 10), 9);
+      if (stage !== this.breakStage) {
+        this.breakStage = stage;
+        this.breakOverlay.material.map = this.breakTextures[stage];
+        this.breakOverlay.material.needsUpdate = true;
+      }
+      this.breakOverlay.position.set(
+        this.breaking.x + 0.5,
+        this.breaking.y + 0.5,
+        this.breaking.z + 0.5
+      );
+      this.breakOverlay.visible = true;
+    }
 
     if (this.breaking.progress >= this.breaking.duration) {
       return this.finishBreak();
@@ -142,13 +196,18 @@ export class BlockInteraction {
     this.world.setBlock(x, y, z, BlockType.AIR);
     this.breaking = null;
     this.highlight.material.opacity = 0.4;
+    this._hideBreakOverlay();
 
-    // Restart breaking if still holding
+    // Restart breaking if still holding — re-raycast first so targetBlock
+    // points to the next block (the one we just broke is now AIR)
     if (this.isBreaking) {
-      this.breakStart();
+      this.update();
+      this.breakStart(this.heldItemType);
     }
 
-    return block;
+    // Map to actual drop item (e.g., stone -> cobblestone)
+    const drop = BLOCK_DROPS[block] !== undefined ? BLOCK_DROPS[block] : block;
+    return drop;
   }
 
   placeBlock(blockType, playerPos) {

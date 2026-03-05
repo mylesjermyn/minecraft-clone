@@ -1,4 +1,4 @@
-import { PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_EYE_HEIGHT, WALK_SPEED, SPRINT_SPEED, JUMP_VELOCITY, GRAVITY } from './constants.js';
+import { PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_EYE_HEIGHT, WALK_SPEED, SPRINT_SPEED, CROUCH_SPEED, CROUCH_EYE_HEIGHT, JUMP_VELOCITY, GRAVITY } from './constants.js';
 import { isSolid } from './blocks.js';
 
 export class Player {
@@ -11,9 +11,10 @@ export class Player {
     this.onGround = false;
 
     this.halfWidth = PLAYER_WIDTH / 2;
+    this.crouching = false;
 
     // Fall tracking
-    this.fallStartY = 0;
+    this.peakY = 0;
     this.onFall = null; // callback(distance)
   }
 
@@ -26,12 +27,22 @@ export class Player {
     this.velocity.y = 0;
     this.velocity.z = 0;
     this.onGround = false;
-    this.fallStartY = this.position.y;
+    this.peakY = this.position.y;
   }
 
   update(dt, keys, cameraDirection) {
-    // Movement input
-    const speed = keys.sprint ? SPRINT_SPEED : WALK_SPEED;
+    // Crouching state — only active when on ground
+    this.crouching = keys.crouch && this.onGround;
+
+    // Movement input — cannot sprint while crouching
+    let speed;
+    if (this.crouching) {
+      speed = CROUCH_SPEED;
+    } else if (keys.sprint && !keys.crouch) {
+      speed = SPRINT_SPEED;
+    } else {
+      speed = WALK_SPEED;
+    }
 
     // Forward/right vectors projected onto XZ plane
     const forward = { x: -Math.sin(cameraDirection), z: -Math.cos(cameraDirection) };
@@ -69,19 +80,24 @@ export class Player {
     this._moveAxis('x', this.velocity.x * dt);
     this._moveAxis('z', this.velocity.z * dt);
 
-    // Fall tracking: record Y when leaving ground, check distance on landing
-    if (wasOnGround && !this.onGround) {
-      this.fallStartY = this.position.y;
+    // Fall tracking: track peak Y while airborne, fire once on landing
+    if (!this.onGround) {
+      this.peakY = Math.max(this.peakY, this.position.y);
     }
     if (!wasOnGround && this.onGround) {
-      const fallDistance = this.fallStartY - this.position.y;
+      const fallDistance = this.peakY - this.position.y;
       if (fallDistance > 0 && this.onFall) {
         this.onFall(fallDistance);
       }
+      this.peakY = this.position.y;
+    }
+    if (wasOnGround && !this.onGround) {
+      this.peakY = this.position.y;
     }
 
-    // Update camera
-    this.camera.position.set(this.position.x, this.position.y + PLAYER_EYE_HEIGHT, this.position.z);
+    // Update camera — lower eye height when crouching
+    const eyeH = this.crouching ? CROUCH_EYE_HEIGHT : PLAYER_EYE_HEIGHT;
+    this.camera.position.set(this.position.x, this.position.y + eyeH, this.position.z);
   }
 
   _moveAxis(axis, delta) {
@@ -95,6 +111,9 @@ export class Player {
       }
     } else if (axis === 'y') {
       this.onGround = false;
+    } else if (this.crouching && this.onGround && this._isOverEdge()) {
+      // Edge prevention: revert horizontal movement if it would walk off a ledge
+      this.position[axis] -= delta;
     }
   }
 
@@ -123,6 +142,30 @@ export class Player {
             }
           }
         }
+      }
+    }
+    return false;
+  }
+
+  _isOverEdge() {
+    const px = this.position.x;
+    const py = this.position.y;
+    const pz = this.position.z;
+    const hw = this.halfWidth;
+
+    // Check the block just below each foot corner
+    const checkY = Math.floor(py - 0.01);
+
+    const corners = [
+      [px - hw, pz - hw],
+      [px - hw, pz + hw],
+      [px + hw, pz - hw],
+      [px + hw, pz + hw],
+    ];
+
+    for (const [cx, cz] of corners) {
+      if (!isSolid(this.world.getBlock(Math.floor(cx), checkY, Math.floor(cz)))) {
+        return true;
       }
     }
     return false;

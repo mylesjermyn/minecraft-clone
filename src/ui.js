@@ -2,12 +2,16 @@ import { ITEM_NAMES, ITEM_COLORS, ITEM_ICONS } from './items.js';
 import { HOTBAR_SIZE } from './inventory.js';
 
 export class UI {
-  constructor(inventory) {
+  constructor(inventory, itemSprites) {
     this.inventory = inventory;
+    this.itemSprites = itemSprites || new Map();
     this.hotbar = document.getElementById('hotbar');
     this.overlay = document.getElementById('overlay');
     this.slots = [];
     this.selectedSlot = 0;
+
+    this.tooltipEl = document.getElementById('hotbar-tooltip');
+    this._tooltipTimer = null;
 
     this._createSlots();
     this._updateSelection();
@@ -65,11 +69,20 @@ export class UI {
       const item = this.inventory.getSlot(i);
       const { icon, itemLabel, badge } = this.slots[i];
       if (item) {
-        icon.style.backgroundColor = ITEM_COLORS[item.type] || '#555';
+        const spriteUrl = this.itemSprites.get(item.type);
+        if (spriteUrl) {
+          icon.style.backgroundImage = `url(${spriteUrl})`;
+          icon.style.backgroundSize = 'cover';
+          icon.style.backgroundColor = 'transparent';
+        } else {
+          icon.style.backgroundImage = '';
+          icon.style.backgroundColor = ITEM_COLORS[item.type] || '#555';
+        }
         icon.title = ITEM_NAMES[item.type] || '';
-        itemLabel.textContent = ITEM_ICONS[item.type] || '';
+        itemLabel.textContent = spriteUrl ? '' : (ITEM_ICONS[item.type] || '');
         badge.textContent = item.count > 1 ? item.count : '';
       } else {
+        icon.style.backgroundImage = '';
         icon.style.backgroundColor = 'transparent';
         icon.title = '';
         itemLabel.textContent = '';
@@ -82,8 +95,23 @@ export class UI {
     if (selectedSlot !== this.selectedSlot) {
       this.selectedSlot = selectedSlot;
       this._updateSelection();
+      this._showTooltip();
     }
     this._updateSlots();
+  }
+
+  _showTooltip() {
+    const item = this.inventory.getSlot(this.selectedSlot);
+    if (item && this.tooltipEl) {
+      this.tooltipEl.textContent = ITEM_NAMES[item.type] || '';
+      this.tooltipEl.classList.add('visible');
+      clearTimeout(this._tooltipTimer);
+      this._tooltipTimer = setTimeout(() => {
+        this.tooltipEl.classList.remove('visible');
+      }, 2000);
+    } else if (this.tooltipEl) {
+      this.tooltipEl.classList.remove('visible');
+    }
   }
 
   getSelectedBlockType() {

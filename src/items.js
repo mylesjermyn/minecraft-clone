@@ -1,4 +1,4 @@
-import { BlockType, BLOCK_NAMES } from './blocks.js';
+import { BLOCK_NAMES, BLOCK_REGISTRY } from './blocks.js';
 
 // Non-block item IDs (start at 100 to avoid collision with BlockType 0-11)
 export const ItemType = {
@@ -11,78 +11,42 @@ export const ItemType = {
   STONE_SWORD: 106,
 };
 
-// Display names for all item types (blocks + items)
+// Unified item registry — single source of truth for non-block items
+export const ITEM_REGISTRY = {
+  [ItemType.STICK]:          { name: 'Stick',          color: '#c8a84e', icon: 'I', maxStack: 64 },
+  [ItemType.WOODEN_PICKAXE]: { name: 'Wooden Pickaxe', color: '#b89455', icon: 'P', toolCategory: 'pickaxe', toolSpeed: 2, maxStack: 1 },
+  [ItemType.WOODEN_AXE]:     { name: 'Wooden Axe',     color: '#b89455', icon: 'A', toolCategory: 'axe',     toolSpeed: 2, maxStack: 1 },
+  [ItemType.WOODEN_SWORD]:   { name: 'Wooden Sword',   color: '#b89455', icon: 'S', toolCategory: 'sword',   toolSpeed: 1, maxStack: 1 },
+  [ItemType.STONE_PICKAXE]:  { name: 'Stone Pickaxe',  color: '#777777', icon: 'P', toolCategory: 'pickaxe', toolSpeed: 4, maxStack: 1 },
+  [ItemType.STONE_AXE]:      { name: 'Stone Axe',      color: '#777777', icon: 'A', toolCategory: 'axe',     toolSpeed: 4, maxStack: 1 },
+  [ItemType.STONE_SWORD]:    { name: 'Stone Sword',    color: '#777777', icon: 'S', toolCategory: 'sword',   toolSpeed: 1, maxStack: 1 },
+};
+
+// Backward-compatible derived exports
 export const ITEM_NAMES = {
   ...BLOCK_NAMES,
-  [ItemType.STICK]: 'Stick',
-  [ItemType.WOODEN_PICKAXE]: 'Wooden Pickaxe',
-  [ItemType.WOODEN_AXE]: 'Wooden Axe',
-  [ItemType.WOODEN_SWORD]: 'Wooden Sword',
-  [ItemType.STONE_PICKAXE]: 'Stone Pickaxe',
-  [ItemType.STONE_AXE]: 'Stone Axe',
-  [ItemType.STONE_SWORD]: 'Stone Sword',
+  ...Object.fromEntries(Object.entries(ITEM_REGISTRY).map(([id, r]) => [id, r.name])),
 };
 
-// Display colors for all item types
 export const ITEM_COLORS = {
-  [BlockType.GRASS]: '#5a8c28',
-  [BlockType.DIRT]: '#8b6914',
-  [BlockType.STONE]: '#888888',
-  [BlockType.WOOD]: '#6b4c2a',
-  [BlockType.SAND]: '#e0c880',
-  [BlockType.COBBLESTONE]: '#777777',
-  [BlockType.LEAVES]: '#2d6b1e',
-  [BlockType.PLANKS]: '#b89455',
-  [BlockType.SANDSTONE]: '#d4b86a',
-  [BlockType.STONE_BRICKS]: '#888888',
-  [ItemType.STICK]: '#c8a84e',
-  [ItemType.WOODEN_PICKAXE]: '#b89455',
-  [ItemType.WOODEN_AXE]: '#b89455',
-  [ItemType.WOODEN_SWORD]: '#b89455',
-  [ItemType.STONE_PICKAXE]: '#777777',
-  [ItemType.STONE_AXE]: '#777777',
-  [ItemType.STONE_SWORD]: '#777777',
+  ...Object.fromEntries(Object.entries(BLOCK_REGISTRY).map(([id, b]) => [id, b.color])),
+  ...Object.fromEntries(Object.entries(ITEM_REGISTRY).map(([id, r]) => [id, r.color])),
 };
 
-// 1-letter icons for tools (blocks and sticks have no icon letter)
-export const ITEM_ICONS = {
-  [ItemType.STICK]: 'I',
-  [ItemType.WOODEN_PICKAXE]: 'P',
-  [ItemType.WOODEN_AXE]: 'A',
-  [ItemType.WOODEN_SWORD]: 'S',
-  [ItemType.STONE_PICKAXE]: 'P',
-  [ItemType.STONE_AXE]: 'A',
-  [ItemType.STONE_SWORD]: 'S',
-};
+export const ITEM_ICONS = Object.fromEntries(
+  Object.entries(ITEM_REGISTRY).filter(([, r]) => r.icon).map(([id, r]) => [id, r.icon])
+);
 
-// Tool categories
-export const TOOL_CATEGORY = {
-  [ItemType.WOODEN_PICKAXE]: 'pickaxe',
-  [ItemType.WOODEN_AXE]: 'axe',
-  [ItemType.WOODEN_SWORD]: 'sword',
-  [ItemType.STONE_PICKAXE]: 'pickaxe',
-  [ItemType.STONE_AXE]: 'axe',
-  [ItemType.STONE_SWORD]: 'sword',
-};
+export const TOOL_CATEGORY = Object.fromEntries(
+  Object.entries(ITEM_REGISTRY).filter(([, r]) => r.toolCategory).map(([id, r]) => [id, r.toolCategory])
+);
 
-// Speed multipliers for tools
-export const TOOL_SPEED_MULTIPLIER = {
-  [ItemType.WOODEN_PICKAXE]: 2,
-  [ItemType.WOODEN_AXE]: 2,
-  [ItemType.WOODEN_SWORD]: 1,
-  [ItemType.STONE_PICKAXE]: 4,
-  [ItemType.STONE_AXE]: 4,
-  [ItemType.STONE_SWORD]: 1,
-};
-
-// Tools that stack to 1
-const TOOLS = new Set([
-  ItemType.WOODEN_PICKAXE, ItemType.WOODEN_AXE, ItemType.WOODEN_SWORD,
-  ItemType.STONE_PICKAXE, ItemType.STONE_AXE, ItemType.STONE_SWORD,
-]);
+export const TOOL_SPEED_MULTIPLIER = Object.fromEntries(
+  Object.entries(ITEM_REGISTRY).filter(([, r]) => r.toolSpeed).map(([id, r]) => [id, r.toolSpeed])
+);
 
 export function getMaxStack(type) {
-  return TOOLS.has(type) ? 1 : 64;
+  return ITEM_REGISTRY[type]?.maxStack ?? 64;
 }
 
 export function isBlock(type) {

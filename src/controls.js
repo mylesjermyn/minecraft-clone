@@ -9,6 +9,7 @@ export class Controls {
       right: false,
       jump: false,
       sprint: false,
+      crouch: false,
     };
 
     this.selectedSlot = 0;
@@ -16,6 +17,10 @@ export class Controls {
     this.onBreakEnd = null;
     this.onPlace = null;
     this.onCraftToggle = null;
+
+    // Double-tap W sprint (like Minecraft)
+    this._lastWPressTime = 0;
+    this._sprintActive = false;
 
     this.pointerLock = new PointerLockControls(camera, domElement);
 
@@ -46,12 +51,22 @@ export class Controls {
 
   _onKeyDown(e) {
     switch (e.code) {
-      case 'KeyW': this.keys.forward = true; break;
+      case 'KeyW': {
+        if (!this.keys.forward) {
+          const now = performance.now();
+          if (now - this._lastWPressTime < 300) {
+            this._sprintActive = true;
+          }
+          this._lastWPressTime = now;
+        }
+        this.keys.forward = true;
+        break;
+      }
       case 'KeyS': this.keys.backward = true; break;
       case 'KeyA': this.keys.left = true; break;
       case 'KeyD': this.keys.right = true; break;
       case 'Space': this.keys.jump = true; break;
-      case 'ShiftLeft': case 'ShiftRight': this.keys.sprint = true; break;
+      case 'ShiftLeft': case 'ShiftRight': this.keys.crouch = true; break;
       case 'Digit1': this.selectedSlot = 0; break;
       case 'Digit2': this.selectedSlot = 1; break;
       case 'Digit3': this.selectedSlot = 2; break;
@@ -69,13 +84,21 @@ export class Controls {
 
   _onKeyUp(e) {
     switch (e.code) {
-      case 'KeyW': this.keys.forward = false; break;
+      case 'KeyW':
+        this.keys.forward = false;
+        this._sprintActive = false;
+        this.keys.sprint = false;
+        break;
       case 'KeyS': this.keys.backward = false; break;
       case 'KeyA': this.keys.left = false; break;
       case 'KeyD': this.keys.right = false; break;
       case 'Space': this.keys.jump = false; break;
-      case 'ShiftLeft': case 'ShiftRight': this.keys.sprint = false; break;
+      case 'ShiftLeft': case 'ShiftRight': this.keys.crouch = false; break;
     }
+  }
+
+  _updateSprint() {
+    this.keys.sprint = this._sprintActive && this.keys.forward && !this.keys.crouch;
   }
 
   _onMouseDown(e) {

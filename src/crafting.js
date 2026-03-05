@@ -130,8 +130,9 @@ const SLOT_GAP = 4;
 const GRID_COLS = 9;
 
 export class InventoryScreen {
-  constructor(inventory) {
+  constructor(inventory, itemSprites) {
     this.inventory = inventory;
+    this.itemSprites = itemSprites || new Map();
     this.isOpen = false;
     this.craftGrid = new Array(9).fill(null); // 3x3 crafting grid
     this.craftOutput = null;
@@ -140,6 +141,7 @@ export class InventoryScreen {
     this._mouseX = 0;
     this._mouseY = 0;
     this._onMouseMove = this._onMouseMove.bind(this);
+    this.invTooltip = document.getElementById('inv-tooltip');
     this._create();
   }
 
@@ -308,6 +310,27 @@ export class InventoryScreen {
     // Store references
     slot._icon = icon;
     slot._badge = badge;
+
+    // Hover tooltip
+    slot.addEventListener('mouseenter', (e) => {
+      const name = slot.title;
+      if (name && this.invTooltip) {
+        this.invTooltip.textContent = name;
+        this.invTooltip.style.display = 'block';
+        this.invTooltip.style.left = (e.clientX + 12) + 'px';
+        this.invTooltip.style.top = (e.clientY + 12) + 'px';
+      }
+    });
+    slot.addEventListener('mousemove', (e) => {
+      if (this.invTooltip && this.invTooltip.style.display === 'block') {
+        this.invTooltip.style.left = (e.clientX + 12) + 'px';
+        this.invTooltip.style.top = (e.clientY + 12) + 'px';
+      }
+    });
+    slot.addEventListener('mouseleave', () => {
+      if (this.invTooltip) this.invTooltip.style.display = 'none';
+    });
+
     return slot;
   }
 
@@ -315,11 +338,21 @@ export class InventoryScreen {
     const icon = slotEl._icon;
     const badge = slotEl._badge;
     if (item) {
-      icon.style.backgroundColor = ITEM_COLORS[item.type] || '#555';
-      icon.textContent = ITEM_ICONS[item.type] || '';
+      const spriteUrl = this.itemSprites.get(item.type);
+      if (spriteUrl) {
+        icon.style.backgroundImage = `url(${spriteUrl})`;
+        icon.style.backgroundSize = 'cover';
+        icon.style.backgroundColor = 'transparent';
+        icon.textContent = '';
+      } else {
+        icon.style.backgroundImage = '';
+        icon.style.backgroundColor = ITEM_COLORS[item.type] || '#555';
+        icon.textContent = ITEM_ICONS[item.type] || '';
+      }
       slotEl.title = ITEM_NAMES[item.type] || '';
       badge.textContent = item.count > 1 ? item.count : '';
     } else {
+      icon.style.backgroundImage = '';
       icon.style.backgroundColor = 'transparent';
       icon.textContent = '';
       slotEl.title = '';
@@ -434,10 +467,18 @@ export class InventoryScreen {
     const cursor = this.inventory.cursor;
     if (cursor) {
       this.cursorEl.style.display = 'block';
-      this.cursorIcon.style.backgroundColor = ITEM_COLORS[cursor.type] || '#555';
-      this.cursorIcon.textContent = ITEM_ICONS[cursor.type] || '';
+      const spriteUrl = this.itemSprites.get(cursor.type);
+      if (spriteUrl) {
+        this.cursorIcon.style.backgroundImage = `url(${spriteUrl})`;
+        this.cursorIcon.style.backgroundSize = 'cover';
+        this.cursorIcon.style.backgroundColor = 'transparent';
+        this.cursorIcon.textContent = '';
+      } else {
+        this.cursorIcon.style.backgroundImage = '';
+        this.cursorIcon.style.backgroundColor = ITEM_COLORS[cursor.type] || '#555';
+        this.cursorIcon.textContent = ITEM_ICONS[cursor.type] || '';
+      }
       this.cursorBadge.textContent = cursor.count > 1 ? cursor.count : '';
-      // Re-append badge since textContent clears children
       this.cursorIcon.appendChild(this.cursorBadge);
       this.cursorEl.style.left = (this._mouseX - SLOT_SIZE / 2) + 'px';
       this.cursorEl.style.top = (this._mouseY - SLOT_SIZE / 2) + 'px';

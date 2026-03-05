@@ -15,8 +15,6 @@ export const BlockType = {
 };
 
 // Atlas is 4x4 grid of 16px tiles. UV coords reference tile (col, row).
-// Each block has faces: [top, bottom, front, back, left, right]
-// Each face is [col, row] in the atlas.
 const T = {
   GRASS_TOP:    [0, 0],
   GRASS_SIDE:   [1, 0],
@@ -33,46 +31,35 @@ const T = {
   STONE_BRICKS: [0, 3],
 };
 
+// Unified block registry — single source of truth
 // Face order: +Y (top), -Y (bottom), +Z (front), -Z (back), -X (left), +X (right)
-export const blockFaces = {
-  [BlockType.GRASS]:       [T.GRASS_TOP, T.DIRT,     T.GRASS_SIDE, T.GRASS_SIDE, T.GRASS_SIDE, T.GRASS_SIDE],
-  [BlockType.DIRT]:        [T.DIRT,      T.DIRT,      T.DIRT,       T.DIRT,       T.DIRT,       T.DIRT],
-  [BlockType.STONE]:       [T.STONE,     T.STONE,     T.STONE,      T.STONE,      T.STONE,      T.STONE],
-  [BlockType.WOOD]:        [T.WOOD_TOP,  T.WOOD_TOP,  T.WOOD_SIDE,  T.WOOD_SIDE,  T.WOOD_SIDE,  T.WOOD_SIDE],
-  [BlockType.SAND]:        [T.SAND,      T.SAND,      T.SAND,       T.SAND,       T.SAND,       T.SAND],
-  [BlockType.COBBLESTONE]: [T.COBBLESTONE, T.COBBLESTONE, T.COBBLESTONE, T.COBBLESTONE, T.COBBLESTONE, T.COBBLESTONE],
-  [BlockType.BEDROCK]:     [T.BEDROCK,   T.BEDROCK,   T.BEDROCK,    T.BEDROCK,    T.BEDROCK,    T.BEDROCK],
-  [BlockType.LEAVES]:      [T.LEAVES,    T.LEAVES,    T.LEAVES,     T.LEAVES,     T.LEAVES,     T.LEAVES],
-  [BlockType.PLANKS]:      [T.PLANKS,    T.PLANKS,    T.PLANKS,     T.PLANKS,     T.PLANKS,     T.PLANKS],
-  [BlockType.SANDSTONE]:   [T.SANDSTONE, T.SANDSTONE, T.SANDSTONE,  T.SANDSTONE,  T.SANDSTONE,  T.SANDSTONE],
-  [BlockType.STONE_BRICKS]:[T.STONE_BRICKS, T.STONE_BRICKS, T.STONE_BRICKS, T.STONE_BRICKS, T.STONE_BRICKS, T.STONE_BRICKS],
+export const BLOCK_REGISTRY = {
+  [BlockType.GRASS]:       { name: 'Grass',        solid: true, placeable: true,  color: '#5a8c28', faces: [T.GRASS_TOP, T.DIRT, T.GRASS_SIDE, T.GRASS_SIDE, T.GRASS_SIDE, T.GRASS_SIDE] },
+  [BlockType.DIRT]:        { name: 'Dirt',         solid: true, placeable: true,  color: '#8b6914', faces: [T.DIRT, T.DIRT, T.DIRT, T.DIRT, T.DIRT, T.DIRT] },
+  [BlockType.STONE]:       { name: 'Stone',        solid: true, placeable: true,  color: '#888888', faces: [T.STONE, T.STONE, T.STONE, T.STONE, T.STONE, T.STONE] },
+  [BlockType.WOOD]:        { name: 'Wood',         solid: true, placeable: true,  color: '#6b4c2a', faces: [T.WOOD_TOP, T.WOOD_TOP, T.WOOD_SIDE, T.WOOD_SIDE, T.WOOD_SIDE, T.WOOD_SIDE] },
+  [BlockType.SAND]:        { name: 'Sand',         solid: true, placeable: true,  color: '#e0c880', faces: [T.SAND, T.SAND, T.SAND, T.SAND, T.SAND, T.SAND] },
+  [BlockType.COBBLESTONE]: { name: 'Cobblestone',  solid: true, placeable: true,  color: '#777777', faces: [T.COBBLESTONE, T.COBBLESTONE, T.COBBLESTONE, T.COBBLESTONE, T.COBBLESTONE, T.COBBLESTONE] },
+  [BlockType.BEDROCK]:     { name: 'Bedrock',      solid: true, placeable: false, color: '#444444', faces: [T.BEDROCK, T.BEDROCK, T.BEDROCK, T.BEDROCK, T.BEDROCK, T.BEDROCK] },
+  [BlockType.LEAVES]:      { name: 'Leaves',       solid: true, placeable: true,  color: '#2d6b1e', faces: [T.LEAVES, T.LEAVES, T.LEAVES, T.LEAVES, T.LEAVES, T.LEAVES] },
+  [BlockType.PLANKS]:      { name: 'Planks',       solid: true, placeable: true,  color: '#b89455', faces: [T.PLANKS, T.PLANKS, T.PLANKS, T.PLANKS, T.PLANKS, T.PLANKS] },
+  [BlockType.SANDSTONE]:   { name: 'Sandstone',    solid: true, placeable: true,  color: '#d4b86a', faces: [T.SANDSTONE, T.SANDSTONE, T.SANDSTONE, T.SANDSTONE, T.SANDSTONE, T.SANDSTONE] },
+  [BlockType.STONE_BRICKS]:{ name: 'Stone Bricks', solid: true, placeable: true,  color: '#888888', faces: [T.STONE_BRICKS, T.STONE_BRICKS, T.STONE_BRICKS, T.STONE_BRICKS, T.STONE_BRICKS, T.STONE_BRICKS] },
 };
 
-export const PLACEABLE_BLOCKS = [
-  BlockType.GRASS,
-  BlockType.DIRT,
-  BlockType.STONE,
-  BlockType.WOOD,
-  BlockType.SAND,
-  BlockType.COBBLESTONE,
-  BlockType.LEAVES,
-  BlockType.PLANKS,
-  BlockType.SANDSTONE,
-];
+// Backward-compatible derived exports
+export const blockFaces = Object.fromEntries(
+  Object.entries(BLOCK_REGISTRY).map(([id, b]) => [id, b.faces])
+);
 
-export const BLOCK_NAMES = {
-  [BlockType.GRASS]: 'Grass',
-  [BlockType.DIRT]: 'Dirt',
-  [BlockType.STONE]: 'Stone',
-  [BlockType.WOOD]: 'Wood',
-  [BlockType.SAND]: 'Sand',
-  [BlockType.COBBLESTONE]: 'Cobblestone',
-  [BlockType.LEAVES]: 'Leaves',
-  [BlockType.PLANKS]: 'Planks',
-  [BlockType.SANDSTONE]: 'Sandstone',
-  [BlockType.STONE_BRICKS]: 'Stone Bricks',
-};
+export const BLOCK_NAMES = Object.fromEntries(
+  Object.entries(BLOCK_REGISTRY).map(([id, b]) => [id, b.name])
+);
+
+export const PLACEABLE_BLOCKS = Object.entries(BLOCK_REGISTRY)
+  .filter(([, b]) => b.placeable)
+  .map(([id]) => +id);
 
 export function isSolid(blockType) {
-  return blockType !== BlockType.AIR;
+  return blockType !== BlockType.AIR && !!BLOCK_REGISTRY[blockType]?.solid;
 }

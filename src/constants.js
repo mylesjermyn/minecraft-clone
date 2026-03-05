@@ -11,6 +11,9 @@ export const PLAYER_WIDTH = 0.6;
 export const PLAYER_HEIGHT = 1.8;
 export const PLAYER_EYE_HEIGHT = 1.62;
 
+export const CROUCH_SPEED = 1.3;
+export const CROUCH_EYE_HEIGHT = 1.27;
+
 export const RAYCAST_RANGE = 5;
 
 export const BASE_HEIGHT = 24;

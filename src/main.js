@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SKY_COLOR, FOG_NEAR, FOG_FAR, CHUNK_SIZE } from './constants.js';
 import { BlockType } from './blocks.js';
-import { createTextureAtlas } from './textures.js';
+import { createTextureAtlas, createItemSprites, createBreakTextures } from './textures.js';
 import { World } from './world.js';
 import { Player } from './player.js';
 import { Controls } from './controls.js';
@@ -11,6 +11,7 @@ import { Inventory } from './inventory.js';
 import { InventoryScreen } from './crafting.js';
 import { isBlock } from './items.js';
 import { Survival } from './survival.js';
+import { HandRenderer } from './hand.js';
 
 // Renderer
 const renderer = new THREE.WebGLRenderer({ antialias: false });
@@ -26,6 +27,7 @@ scene.fog = new THREE.Fog(SKY_COLOR, FOG_NEAR, FOG_FAR);
 
 // Camera
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+scene.add(camera); // needed so camera children (hand block mesh) render
 
 // Lighting
 const ambient = new THREE.AmbientLight(0xffffff, 0.6);
@@ -35,8 +37,10 @@ sun.position.set(100, 200, 100);
 scene.add(sun);
 
 // Texture atlas & material
-const { texture } = createTextureAtlas();
+const { texture, canvas: atlasCanvas } = createTextureAtlas();
 const material = new THREE.MeshLambertMaterial({ map: texture });
+const itemSprites = createItemSprites(atlasCanvas);
+const breakTextures = createBreakTextures();
 
 // World
 const world = new World(scene, material);
@@ -54,13 +58,16 @@ const player = new Player(camera, world);
 const controls = new Controls(camera, renderer.domElement);
 
 // Block interaction
-const interaction = new BlockInteraction(camera, world, scene);
+const interaction = new BlockInteraction(camera, world, scene, breakTextures);
 
 // UI
-const ui = new UI(inventory);
+const ui = new UI(inventory, itemSprites);
 
 // Inventory Screen (crafting)
-const crafting = new InventoryScreen(inventory);
+const crafting = new InventoryScreen(inventory, itemSprites);
+
+// Hand renderer (item in hand view model)
+const hand = new HandRenderer(camera, material);
 
 // Survival
 const survival = new Survival();
@@ -173,6 +180,7 @@ function gameLoop(time) {
     const yaw = euler.y;
 
     if (!survival.isDead) {
+      controls._updateSprint();
       player.update(dt, controls.keys, yaw);
       survival.update(dt);
 
@@ -188,12 +196,19 @@ function gameLoop(time) {
     ui.update(controls.selectedSlot);
     ui.updateSurvival(survival.health, survival.hunger);
 
+    // Update hand item
+    const heldSlot = inventory.getSlot(controls.selectedSlot);
+    hand.update(heldSlot ? heldSlot.type : null);
+
     // Check death
     if (survival.isDead) {
       interaction.breakEnd();
       controls.unlock();
       ui.showDeathScreen();
     }
+  } else {
+    // Hide hand when inventory open or controls unlocked
+    hand.update(null);
   }
 
   renderer.render(scene, camera);
